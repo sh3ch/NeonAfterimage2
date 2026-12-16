@@ -1,6 +1,5 @@
 package dev.neonafterimage.mixin;
 
-import dev.neonafterimage.client.AfterimageConfig;
 import dev.neonafterimage.client.AfterimageStore;
 import dev.neonafterimage.client.AfterimageStore.Snapshot;
 import java.util.List;
@@ -59,17 +58,16 @@ public abstract class EntityRenderDispatcherMixin {
         if (current == null || current.state() != state) return;
 
         long now = System.currentTimeMillis();
-        long lifetime = Math.max(1L, AfterimageConfig.lifetimeMs);
         List<Snapshot> oldStates = AfterimageStore.previousSnapshots();
         int count = oldStates.size();
         for (int i = 0; i < count; i++) {
             Snapshot old = oldStates.get(i);
 
-            float lifeProgress = 1.0f - ((float) (now - old.timestampMs()) / lifetime);
+            float lifeProgress = 1.0f - ((float) (now - old.timestampMs()) / AfterimageStore.LIFETIME_MS);
             lifeProgress = Math.max(0.0f, Math.min(1.0f, lifeProgress));
             int alpha = Math.max(5, Math.round(lifeProgress * 140));
 
-            int tint = AfterimageConfig.tintForIndex(i);
+            int tint = (i % 2 == 0) ? 0xFF67E8F9 : 0xFFFF65C8;
 
             AfterimageStore.beginGhost(alpha, tint);
             try {
