@@ -13,7 +13,7 @@ import net.minecraft.client.renderer.entity.state.EntityRenderState;
 public final class AfterimageStore {
     public static final long LIFETIME_MS = 1000L;
     private static final int MAX_STATES = 16;
-    private static final long CAPTURE_INTERVAL_MS = 60L;
+    private static final long CAPTURE_INTERVAL_MS = 120L;
 
     private static final Map<UUID, PlayerTrail> TRAILS = new HashMap<>();
     private static final Map<EntityRenderState, UUID> STATE_TO_UUID = new IdentityHashMap<>();
