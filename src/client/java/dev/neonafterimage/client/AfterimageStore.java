@@ -7,10 +7,6 @@ import java.util.List;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
 
 public final class AfterimageStore {
-    private static final int MAX_STATES = 16;
-    public static final long LIFETIME_MS = 1000L;
-    private static final long CAPTURE_INTERVAL_MS = 100L;
-
     private static final ArrayDeque<Snapshot> HISTORY = new ArrayDeque<>();
 
     private static final ThreadLocal<Boolean> RENDERING_GHOST =
@@ -29,16 +25,20 @@ public final class AfterimageStore {
 
     public static void capture(EntityRenderState state, double x, double y, double z) {
         long now = System.currentTimeMillis();
+        long lifetime = AfterimageConfig.lifetimeMs;
+        long interval = AfterimageConfig.captureIntervalMs;
+        int maxStates = AfterimageConfig.maxStates;
+
         current = new Snapshot(state, x, y, z, now);
 
-        while (!HISTORY.isEmpty() && (now - HISTORY.peekFirst().timestampMs()) > LIFETIME_MS) {
+        while (!HISTORY.isEmpty() && (now - HISTORY.peekFirst().timestampMs()) > lifetime) {
             HISTORY.removeFirst();
         }
 
-        if (now - lastCaptureTime >= CAPTURE_INTERVAL_MS) {
+        if (now - lastCaptureTime >= interval) {
             HISTORY.addLast(current);
             lastCaptureTime = now;
-            while (HISTORY.size() > MAX_STATES) {
+            while (HISTORY.size() > maxStates) {
                 HISTORY.removeFirst();
             }
         }
@@ -50,7 +50,8 @@ public final class AfterimageStore {
 
     public static List<Snapshot> previousSnapshots() {
         long now = System.currentTimeMillis();
-        while (!HISTORY.isEmpty() && (now - HISTORY.peekFirst().timestampMs()) > LIFETIME_MS) {
+        long lifetime = AfterimageConfig.lifetimeMs;
+        while (!HISTORY.isEmpty() && (now - HISTORY.peekFirst().timestampMs()) > lifetime) {
             HISTORY.removeFirst();
         }
 
