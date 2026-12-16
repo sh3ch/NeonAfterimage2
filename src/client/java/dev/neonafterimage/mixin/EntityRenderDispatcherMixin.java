@@ -4,7 +4,6 @@ import dev.neonafterimage.client.AfterimageStore;
 import dev.neonafterimage.client.AfterimageStore.Snapshot;
 import java.util.List;
 
-import net.minecraft.client.Minecraft;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
@@ -22,24 +21,23 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(EntityRenderDispatcher.class)
 public abstract class EntityRenderDispatcherMixin {
     @Inject(method = "extractEntity", at = @At("RETURN"))
-    private <E extends Entity> void neon$captureLocalPlayer(
+    private <E extends Entity> void neon$capturePlayers(
             E entity, float partialTicks,
             CallbackInfoReturnable<EntityRenderState> cir
     ) {
-        Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.player == null || entity != minecraft.player) return;
+        if (!(entity instanceof Player player)) return;
 
-        Player player = (Player) entity;
-        if (!player.hasEffect(MobEffects.SPEED)) {
-            AfterimageStore.clear();
+        if (!player.hasEffect(MobEffects.SPEED) || player.isInvisible()) {
+            AfterimageStore.removePlayer(player.getUUID());
             return;
         }
 
         AfterimageStore.capture(
+                player.getUUID(),
                 cir.getReturnValue(),
-                entity.getX(),
-                entity.getY(),
-                entity.getZ()
+                player.getX(),
+                player.getY(),
+                player.getZ()
         );
     }
 
@@ -54,11 +52,11 @@ public abstract class EntityRenderDispatcherMixin {
     ) {
         if (AfterimageStore.isRenderingGhost()) return;
 
-        Snapshot current = AfterimageStore.current();
-        if (current == null || current.state() != state) return;
+        Snapshot current = AfterimageStore.currentForState(state);
+        if (current == null) return;
 
         long now = System.currentTimeMillis();
-        List<Snapshot> oldStates = AfterimageStore.previousSnapshots();
+        List<Snapshot> oldStates = AfterimageStore.previousSnapshotsForState(state);
         int count = oldStates.size();
         for (int i = 0; i < count; i++) {
             Snapshot old = oldStates.get(i);
