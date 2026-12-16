@@ -13,6 +13,7 @@ import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -20,6 +21,18 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(EntityRenderDispatcher.class)
 public abstract class EntityRenderDispatcherMixin {
+    @Unique
+    private static final int[] SANDEVISTAN_PALETTE = {
+            0xFF39FF14,
+            0xFF00F5D4,
+            0xFF00BBF9,
+            0xFF7B2CBF,
+            0xFFF15BB5,
+            0xFFFF2A6D,
+            0xFFFF9E00,
+            0xFFFEE440
+    };
+
     @Inject(method = "extractEntity", at = @At("RETURN"))
     private <E extends Entity> void neon$capturePlayers(
             E entity, float partialTicks,
@@ -63,9 +76,9 @@ public abstract class EntityRenderDispatcherMixin {
 
             float lifeProgress = 1.0f - ((float) (now - old.timestampMs()) / AfterimageStore.LIFETIME_MS);
             lifeProgress = Math.max(0.0f, Math.min(1.0f, lifeProgress));
-            int alpha = Math.max(5, Math.round(lifeProgress * 140));
+            int alpha = Math.max(5, Math.round(lifeProgress * 150));
 
-            int tint = (i % 2 == 0) ? 0xFF67E8F9 : 0xFFFF65C8;
+            int tint = SANDEVISTAN_PALETTE[i % SANDEVISTAN_PALETTE.length];
 
             AfterimageStore.beginGhost(alpha, tint);
             try {
