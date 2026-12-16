@@ -7,9 +7,9 @@ import java.util.List;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
 
 public final class AfterimageStore {
-    private static final int MAX_STATES = 1000;
-    public static final long LIFETIME_MS = 600L;
-    private static final long CAPTURE_INTERVAL_MS = 45L;
+    private static final int MAX_STATES = 16;
+    public static final long LIFETIME_MS = 1000L;
+    private static final long CAPTURE_INTERVAL_MS = 100L;
 
     private static final ArrayDeque<Snapshot> HISTORY = new ArrayDeque<>();
 
