@@ -2,16 +2,21 @@ package dev.neonafterimage.client;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
 
 public final class AfterimageStore {
-    public static final long LIFETIME_MS = 1000L;
-    private static final int MAX_STATES = 10;
-    private static final long CAPTURE_INTERVAL_MS = 60L;
+    public static final long LIFETIME_MS = 600L;
+    private static final int MAX_STATES = 16;
+    private static final long CAPTURE_INTERVAL_MS = 45L;
 
-    private static final ArrayDeque<Snapshot> HISTORY = new ArrayDeque<>();
+    private static final Map<UUID, PlayerTrail> TRAILS = new HashMap<>();
+    private static final Map<EntityRenderState, UUID> STATE_TO_UUID = new IdentityHashMap<>();
 
     private static final ThreadLocal<Boolean> RENDERING_GHOST =
             ThreadLocal.withInitial(() -> false);
@@ -20,52 +25,77 @@ public final class AfterimageStore {
     private static final ThreadLocal<Integer> GHOST_TINT =
             ThreadLocal.withInitial(() -> 0xFFFFFFFF);
 
-    private static Snapshot current;
-    private static long lastCaptureTime = 0L;
-
     private AfterimageStore() {}
 
     public record Snapshot(EntityRenderState state, double x, double y, double z, long timestampMs) {}
 
-    public static void capture(EntityRenderState state, double x, double y, double z) {
-        long now = System.currentTimeMillis();
-        current = new Snapshot(state, x, y, z, now);
+    private static final class PlayerTrail {
+        final ArrayDeque<Snapshot> history = new ArrayDeque<>();
+        Snapshot current;
+        long lastCaptureTime = 0L;
+    }
 
-        while (!HISTORY.isEmpty() && (now - HISTORY.peekFirst().timestampMs()) > LIFETIME_MS) {
-            HISTORY.removeFirst();
+    public static void capture(UUID uuid, EntityRenderState state, double x, double y, double z) {
+        long now = System.currentTimeMillis();
+        PlayerTrail trail = TRAILS.computeIfAbsent(uuid, k -> new PlayerTrail());
+        if (trail.current != null) {
+            STATE_TO_UUID.remove(trail.current.state());
         }
 
-        if (now - lastCaptureTime >= CAPTURE_INTERVAL_MS) {
-            HISTORY.addLast(current);
-            lastCaptureTime = now;
-            while (HISTORY.size() > MAX_STATES) {
-                HISTORY.removeFirst();
+        Snapshot snap = new Snapshot(state, x, y, z, now);
+        trail.current = snap;
+        STATE_TO_UUID.put(state, uuid);
+
+        while (!trail.history.isEmpty() && (now - trail.history.peekFirst().timestampMs()) > LIFETIME_MS) {
+            trail.history.removeFirst();
+        }
+
+        if (now - trail.lastCaptureTime >= CAPTURE_INTERVAL_MS) {
+            trail.history.addLast(snap);
+            trail.lastCaptureTime = now;
+            while (trail.history.size() > MAX_STATES) {
+                trail.history.removeFirst();
             }
         }
     }
 
-    public static Snapshot current() {
-        return current;
+    public static void removePlayer(UUID uuid) {
+        PlayerTrail trail = TRAILS.remove(uuid);
+        if (trail != null && trail.current != null) {
+            STATE_TO_UUID.remove(trail.current.state());
+        }
     }
 
-    public static List<Snapshot> previousSnapshots() {
+    public static Snapshot currentForState(EntityRenderState state) {
+        UUID uuid = STATE_TO_UUID.get(state);
+        if (uuid == null) return null;
+        PlayerTrail trail = TRAILS.get(uuid);
+        if (trail == null || trail.current == null || trail.current.state() != state) return null;
+        return trail.current;
+    }
+
+    public static List<Snapshot> previousSnapshotsForState(EntityRenderState state) {
+        UUID uuid = STATE_TO_UUID.get(state);
+        if (uuid == null) return List.of();
+        PlayerTrail trail = TRAILS.get(uuid);
+        if (trail == null) return List.of();
+
         long now = System.currentTimeMillis();
-        while (!HISTORY.isEmpty() && (now - HISTORY.peekFirst().timestampMs()) > LIFETIME_MS) {
-            HISTORY.removeFirst();
+        while (!trail.history.isEmpty() && (now - trail.history.peekFirst().timestampMs()) > LIFETIME_MS) {
+            trail.history.removeFirst();
         }
 
-        if (HISTORY.isEmpty()) return List.of();
-        List<Snapshot> result = new ArrayList<>(HISTORY);
-        if (!result.isEmpty() && current != null && result.get(result.size() - 1) == current) {
+        if (trail.history.isEmpty()) return List.of();
+        List<Snapshot> result = new ArrayList<>(trail.history);
+        if (!result.isEmpty() && trail.current != null && result.get(result.size() - 1) == trail.current) {
             result.remove(result.size() - 1);
         }
         return result;
     }
 
     public static void clear() {
-        HISTORY.clear();
-        current = null;
-        lastCaptureTime = 0L;
+        TRAILS.clear();
+        STATE_TO_UUID.clear();
     }
 
     public static boolean isRenderingGhost() {
@@ -78,6 +108,12 @@ public final class AfterimageStore {
 
     public static int ghostTint() {
         return GHOST_TINT.get();
+    }
+
+    public static int ghostColorArgb() {
+        int alpha = GHOST_ALPHA.get();
+        int rgb = GHOST_TINT.get() & 0x00FFFFFF;
+        return (alpha << 24) | rgb;
     }
 
     public static void beginGhost(int alpha, int tint) {
