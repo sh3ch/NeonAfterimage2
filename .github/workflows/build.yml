@@ -26,6 +26,13 @@ jobs:
       - name: Build mod
         run: gradle build --no-daemon
 
+      - name: Inspect Minecraft 26.3 API
+        if: failure()
+        run: |
+          MC_JAR=$(find ~/.gradle -name "minecraft-*26.3*.jar" | head -n 1)
+          javap -cp "$MC_JAR" net.minecraft.client.gui.screens.Screen
+          javap -cp "$MC_JAR" net.minecraft.client.Minecraft | grep -i "screen"
+
       - name: Upload mod JAR
         uses: actions/upload-artifact@v4
         with:
