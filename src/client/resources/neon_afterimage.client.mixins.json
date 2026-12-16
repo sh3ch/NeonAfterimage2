@@ -3,8 +3,7 @@
   "package": "dev.neonafterimage.mixin",
   "client": [
     "EntityRenderDispatcherMixin",
-    "LivingEntityRendererMixin",
-    "MinecraftClientMixin"
+    "LivingEntityRendererMixin"
   ],
   "injectors": {
     "defaultRequire": 1
